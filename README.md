@@ -55,16 +55,16 @@ Each video generation request is processed through an asynchronous render queue,
 
 ## Tech Stack
 
-**Backend:** Node.js, TypeScript, Express
-**Database:** MongoDB (Mongoose)
-**Rendering:** Remotion
-**Script Generation:** Google Gemini
-**Voiceover:** Eleven Labs
-**Avatar Generation:** HeyGen
-**Background Removal:** FFmpeg
-**Image Sourcing:** Unsplash
-**Transcription:** Self-hosted Whisper Large v3, served via FastAPI
-**Video Delivery:** YouTube upload integration
+- **Backend:** Node.js, TypeScript, Express
+- **Database:** MongoDB (Mongoose)
+- **Rendering:** Remotion
+- **Script Generation:** Google Gemini
+- **Voiceover:** Eleven Labs
+- **Avatar Generation:** HeyGen
+- **Background Removal:** FFmpeg
+- **Image Sourcing:** Unsplash
+- **Transcription:** Self-hosted Whisper Large v3, served via FastAPI
+- **Video Delivery:** YouTube upload integration
 
 ---
 
