@@ -1,14 +1,31 @@
-node_modules
-dist
-.DS_Store
+# Dependencies / builds
+node_modules/
+dist/
+build/
+out/
+
+# Env / local config
 .env
-out
-build
-renders
-./.vscode/
+.env.*
+!.env.example
+server/src/config/.env
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Runtime outputs
+renders/
+public/renders/
+
+# Python
+__pycache__/
+*.py[cod]
+*.stackdump
+.pytest_cache/
+.venv/
+venv/
+
+# Misc
 .dockerignore
-./public/templates/advertising/
-./public/templates/educational/
-./public/templates/nutrition/
-./public/templates/tech/
-./public/templates/tourism/
