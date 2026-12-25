@@ -1,4 +1,4 @@
-import connect2db from "./db/connection";
+import connectToDb from "./db/connection";
 import errorHandlingMiddleware from "./middlewares/errorHandling.middleware";
 import cors from "cors";
 import videoController from "./modules/video/video.controller";
@@ -13,23 +13,23 @@ import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import session from "express-session";
 import passport from "./utils/passport/passport";
+import { env } from "./config/env";
 import { queue } from "./modules/video/services/video.service";
 import VideoModel from "./db/models/Video.model";
 
-const bootstrap = (app, express) => {
-
+const bootstrap = async (app: any, express: any) => {
   const rendersDir = path.resolve("renders");
 
   const __filename = fileURLToPath(import.meta.url);
   const __dirname = path.dirname(__filename);
 
-  // Host renders on /renders
+  // Static assets
   app.use("/renders", express.static(rendersDir));
-  app.use('/public', express.static(path.join(__dirname, '../../public')));
+  app.use("/public", express.static(path.join(__dirname, "../../public")));
 
   app.use(
     session({
-      secret: process.env.SESSION_SECRET || "mySuperSecretKey123",
+      secret: env.sessionSecret,
       resave: false,
       saveUninitialized: false,
       cookie: { secure: false },
@@ -40,12 +40,12 @@ const bootstrap = (app, express) => {
   app.use(passport.session());
 
   app.use(express.json());
-  app.use(cors({ origin: "*" }));
+  app.use(cors({ origin: env.corsOrigin === "*" ? "*" : env.corsOrigin }));
   app.use(morgan("dev"));
   app.use(cookieParser());
 
-  // Endpoint to get a job status
-  app.get("/api/renders/:jobId", async (req, res) => {
+  // Render job status (used by frontend polling)
+  app.get("/api/renders/:jobId", async (req: any, res: any) => {
     const jobId = req.params.jobId;
     const job = queue.jobs.get(jobId);
 
@@ -53,20 +53,19 @@ const bootstrap = (app, express) => {
       return res.status(404).json({ error: "Invalid JobId" });
     }
 
-    let video;
-
+    let video: any = null;
     if (job.status === "completed") {
-      console.log("completed");
-      video = await VideoModel.findOne({ jobId }).select("-thumbnailUrl")
+      video = await VideoModel.findOne({ jobId }).select("-thumbnailUrl");
     }
 
     res.json({
       status: job.status,
-      progress: job.progress * 100,
-      video
+      progress: "progress" in job ? (job as any).progress * 100 : job.status === "completed" ? 100 : 0,
+      video,
     });
   });
 
+  // Legacy/static videos path (if used by older flows)
   app.use("/videos", express.static(path.join(__dirname, "../videos")));
 
   app.use("/api/auth", authController);
@@ -78,7 +77,7 @@ const bootstrap = (app, express) => {
 
   app.use(errorHandlingMiddleware);
 
-  connect2db();
+  await connectToDb();
 };
 
 export default bootstrap;

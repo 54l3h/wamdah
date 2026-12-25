@@ -1,13 +1,16 @@
 import path from "node:path";
 import * as dotenv from "dotenv";
-dotenv.config({ path: path.resolve("./src/config/.env") });
-import cloudinary from "cloudinary";
+import { v2 as cloudinary } from "cloudinary";
+import { env } from "../../config/env";
 
-cloudinary.v2.config({
-  cloud_name: "dlt1zyqli",
-  api_key: "747424945431247",
-  api_secret: "nMcxMV3UfxLGch7pB4ZFPc-rkD4",
+// Legacy env location support
+dotenv.config({ path: path.resolve("./src/config/.env") });
+
+cloudinary.config({
+  cloud_name: env.cloudinaryCloudName,
+  api_key: env.cloudinaryApiKey,
+  api_secret: env.cloudinaryApiSecret,
   secure: true,
 });
 
-export const cloud = cloudinary.v2;
+export const cloud = cloudinary;

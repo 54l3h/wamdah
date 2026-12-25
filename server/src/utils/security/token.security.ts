@@ -1,77 +1,90 @@
 import jwt from "jsonwebtoken";
+import { env } from "../../config/env";
 import { TokenType } from "../enum/enums";
 import UserModel from "../../db/models/User.model";
 
+const getSecret = (tokenType: TokenType) => {
+  const secret =
+    tokenType === TokenType.ACCESS ? env.accessTokenSecret : env.refreshTokenSecret;
+  if (!secret) {
+    throw new Error(
+      `${tokenType === TokenType.ACCESS ? "ACCESS_TOKEN_SECRET" : "REFRESH_TOKEN_SECRET"} is not configured`
+    );
+  }
+  return secret;
+};
+
 export const generateTokens = async ({
   payload,
-  accessTokenSK = "936d45727465f0c399cec52efe8a77450eb4bf1c77e2f5b197c6c1744bf5661a",
-  refreshTokenSK = "3e9dae78c0c87b83833d054a50a24d3269e941de1c5e3c2c5dd9302175a48dc7",
+  accessTokenSK = env.accessTokenSecret,
+  refreshTokenSK = env.refreshTokenSecret,
   tokenType = [TokenType.ACCESS, TokenType.REFRESH],
+}: {
+  payload: { _id: any; role: any };
+  accessTokenSK?: string;
+  refreshTokenSK?: string;
+  tokenType?: TokenType[];
 }) => {
   if (!payload) {
     throw new Error("Payload is required to generate tokens.");
   }
 
-  let tokens = {};
+  const tokens: Record<string, string> = {};
 
   if (tokenType.includes(TokenType.ACCESS)) {
     if (!accessTokenSK) throw new Error("Access token secret key is missing.");
-    tokens.accessToken = jwt.sign(
-      { _id: payload._id, role: payload.role },
-      accessTokenSK,
-      {
-        expiresIn: "7d",
-      }
-    );
+    tokens.accessToken = jwt.sign({ _id: payload._id, role: payload.role }, accessTokenSK, {
+      expiresIn: "7d",
+    });
   }
 
   if (tokenType.includes(TokenType.REFRESH)) {
-    if (!refreshTokenSK)
-      throw new Error("Refresh token secret key is missing.");
-    tokens.refreshToken = jwt.sign(
-      { _id: payload._id, role: payload.role },
-      refreshTokenSK,
-      {
-        expiresIn: "7d",
-      }
-    );
+    if (!refreshTokenSK) throw new Error("Refresh token secret key is missing.");
+    tokens.refreshToken = jwt.sign({ _id: payload._id, role: payload.role }, refreshTokenSK, {
+      expiresIn: "7d",
+    });
   }
 
   return tokens;
 };
 
-export const verifyToken = ({ token, secretKey } = {}) => {
-  return jwt.verify(token, secretKey);
+export const verifyToken = ({ token, secretKey }: { token: string; secretKey: string }) => {
+  return jwt.verify(token, secretKey) as any;
 };
-export const decodeToken = async ({ authorization, tokenType } = {}) => {
+
+export const decodeToken = async ({
+  authorization,
+  tokenType,
+}: {
+  authorization?: string;
+  tokenType: TokenType;
+}) => {
   if (typeof authorization !== "string" || !authorization.trim()) {
-    throw new Error("Invalid authorization format", { cause: 401 });
+    throw new Error("Invalid authorization format", { cause: 401 } as any);
   }
 
-  const secretKey =
-    tokenType === TokenType.ACCESS
-      ? "936d45727465f0c399cec52efe8a77450eb4bf1c77e2f5b197c6c1744bf5661a"
-      : "3e9dae78c0c87b83833d054a50a24d3269e941de1c5e3c2c5dd9302175a48dc7";
+  const bearer = authorization.startsWith("Bearer ")
+    ? authorization.slice("Bearer ".length).trim()
+    : authorization.trim();
 
-  let decoded;
+  const secretKey = getSecret(tokenType);
+
+  let decoded: any;
   try {
-    decoded = verifyToken({ token: authorization, secretKey });
-  } catch (err) {
-    console.error("JWT ERROR:", err.name, err.message); // Log the real error
-
-    if (err.name === "TokenExpiredError") {
-      throw new Error("Token has expired", { cause: 401 });
+    decoded = verifyToken({ token: bearer, secretKey });
+  } catch (err: any) {
+    console.error("JWT ERROR:", err?.name, err?.message);
+    if (err?.name === "TokenExpiredError") {
+      throw new Error("Token has expired", { cause: 401 } as any);
     }
-
-    if (err.name === "JsonWebTokenError") {
-      throw new Error("Invalid token signature", { cause: 401 });
+    if (err?.name === "JsonWebTokenError") {
+      throw new Error("Invalid token signature", { cause: 401 } as any);
     }
-
-    throw new Error("Token verification failed", { cause: 401 });
+    throw new Error("Token verification failed", { cause: 401 } as any);
   }
 
   if (!decoded?._id || !decoded?.role) {
-    throw new Error("Invalid token payload", { cause: 401 });
+    throw new Error("Invalid token payload", { cause: 401 } as any);
   }
 
   const userExists = await UserModel.exists({
@@ -80,7 +93,7 @@ export const decodeToken = async ({ authorization, tokenType } = {}) => {
   });
 
   if (!userExists) {
-    throw new Error("Not registered account", { cause: 404 });
+    throw new Error("Not registered account", { cause: 404 } as any);
   }
 
   return { _id: decoded._id, role: decoded.role };

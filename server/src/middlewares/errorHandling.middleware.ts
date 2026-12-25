@@ -1,21 +1,24 @@
-const errorHandlingMiddleware = (error, req, res, next) => {
+import { env } from "../config/env";
+
+const errorHandlingMiddleware = (error: any, _req: any, res: any, _next: any) => {
   if (res.headersSent) {
-    return; // Prevent double response
+    return;
   }
 
-  const status = error.statusCode || 500;
+  const status = error?.cause && Number.isInteger(error.cause) ? error.cause : (error?.statusCode || 500);
 
-  if (process.env.MODE === "DEVELOPMENT") {
+  if (env.nodeEnv === "development") {
     return res.status(status).json({
-      message: error.message,
+      success: false,
+      message: error?.message || "Internal server error",
       error,
-      stack: error.stack,
+      stack: error?.stack,
     });
   }
 
   return res.status(status).json({
     success: false,
-    message: error.message,
+    message: error?.message || "Internal server error",
   });
 };
 

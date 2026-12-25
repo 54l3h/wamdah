@@ -1,17 +1,19 @@
-import dotenv from "dotenv";
-dotenv.config();
+import { env, assertRequiredEnv } from "./src/config/env";
 import express from "express";
-import bootstrap from './src/app.controller'
+import bootstrap from "./src/app.controller";
 
 const app = express();
-const PORT = process.env.PORT
 
 async function main() {
-  await bootstrap(app, express)
+  assertRequiredEnv();
+  await bootstrap(app, express);
 
-  app.listen(PORT, () => {
-    console.info(`Server is running on port ${PORT}`);
+  app.listen(env.port, () => {
+    console.info(`Server is running on port ${env.port}`);
   });
 }
 
-main();
+main().catch((error) => {
+  console.error("Failed to start server:", error);
+  process.exit(1);
+});
