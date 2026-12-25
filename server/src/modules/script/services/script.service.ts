@@ -1,8 +1,8 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import asyncHandler from "../../../utils/response/error.response";
-import successResponse from "../../../utils/response/success.response";
-import ScriptModel from "../../../db/models/Script.model";
-import searchImagesByUnsplash from "../../../utils/imagesCollector/unsplashImageCollector";
+import asyncHandler from "../../../common/response/async-handler";
+import successResponse from "../../../common/response/success-response";
+import ScriptModel from "../../../db/models/script.model";
+import searchImagesByUnsplash from "../../../integrations/image-collector/unsplash-image-collector";
 import { scrapeText } from "../../video/helpers/scraper";
 import { env } from "../../../config/env";
 
@@ -101,7 +101,7 @@ export const generateScriptUsingGimini = asyncHandler(async (req: any, res: any,
   const result = await model.generateContent({ contents: [{ role: "user", parts: [{ text: fullPrompt }] }] } as any);
   const scriptText = result.response.text().trim();
 
-  const script = await ScriptModel.create({
+  const script = await (ScriptModel as any).create({
     title: String(userPrompt).slice(0, 80),
     content: scriptText,
     createdBy: req.user._id,

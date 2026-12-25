@@ -1,7 +1,7 @@
 import puppeteer from "puppeteer";
 
 export const scrapeText = async (url) => {
-  const browser = await puppeteer.launch({ headless: "new" });
+  const browser = await puppeteer.launch({ headless: true });
   const page = await browser.newPage();
 
   try {
@@ -10,6 +10,8 @@ export const scrapeText = async (url) => {
     await page.waitForSelector("body");
 
     const text = await page.evaluate(() => {
+      // @ts-ignore - runs in browser context
+      const doc: any = (globalThis as any).document;
       const selectors = [
         "h1",                    
         "#productTitle",                
@@ -29,7 +31,7 @@ export const scrapeText = async (url) => {
       const content = [];
 
       selectors.forEach((selector) => {
-        const elements = document.querySelectorAll(selector);
+        const elements = doc.querySelectorAll(selector);
         elements.forEach((el) => {
           const text = el.innerText?.trim();
           if (text && text.length > 10 && !content.includes(text)) {

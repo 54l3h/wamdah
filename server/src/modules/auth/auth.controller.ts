@@ -1,9 +1,9 @@
 import { Router } from "express";
 import * as authService from "./services/auth.service";
-import passport from "../../utils/passport/passport";
-import { decodeToken } from "../../utils/security/token.security";
-import { TokenType } from "../../utils/enum/enums";
-import UserModel from "../../db/models/User.model";
+import passport from "../../integrations/google/passport";
+import { decodeToken } from "../../common/security/token.security";
+import { TokenType } from "../../common/enums/enums";
+import UserModel from "../../db/models/user.model";
 
 const router = Router();
 

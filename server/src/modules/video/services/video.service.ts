@@ -1,15 +1,15 @@
-import asyncHandler from "../../../utils/response/error.response";
+import asyncHandler from "../../../common/response/async-handler";
 import { fileURLToPath } from "url";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
-import VideoModel from "../../../db/models/Video.model";
-import { createVoiceOver, elevenLabsVoiceOver } from "../helpers/voiceover";
-import VoiceActorModel from "../../../db/models/VoiceActor.model";
-import { getFontLoader } from "../helpers/getfontLoader";
+import VideoModel from "../../../db/models/video.model";
+import { createVoiceOver, elevenLabsVoiceOver } from "../helpers/voiceover.helper";
+import VoiceActorModel from "../../../db/models/voice-actor.model";
+import { getFontLoader } from "../helpers/font-loader.helper";
 import { makeRenderQueue } from "../../../jobs/render-queue";
 import { getWordTimestampsFromScript } from "../helpers/transcription";
-import ScriptModel from "../../../db/models/Script.model";
-import successResponse from "../../../utils/response/success.response";
+import ScriptModel from "../../../db/models/script.model";
+import successResponse from "../../../common/response/success-response";
 import { env } from "../../../config/env";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -17,9 +17,7 @@ const __dirname = path.dirname(__filename);
 
 const remotionBundleUrl = await bundle({
   entryPoint: path.resolve("remotion/index.ts"),
-  onProgress(progress) {
-    console.info(`Bundling Remotion project: ${progress}%`);
-  },
+  onProgress() {},
 });
 
 const rendersDir = path.resolve(__dirname, "../../../../../renders");
@@ -34,7 +32,7 @@ export const queue = makeRenderQueue({
 export const getVideoByJobId = asyncHandler(async (req: any, res: any, _next: any) => {
   const { jobId } = req.body;
 
-  const video = await VideoModel.findOne({ jobId }).select("-thumbnailUrl");
+  const video = await (VideoModel as any).findOne({ jobId }).select("-thumbnailUrl");
 
   if (!video) {
     return res.status(200).json({ message: "Try again" });
@@ -65,7 +63,7 @@ export const generateVideo = asyncHandler(async (req: any, res: any, next: any) 
     return res.status(400).json({ error: "No script content provided." });
   }
 
-  const script = await ScriptModel.create({
+  const script = await (ScriptModel as any).create({
     title,
     content,
     createdBy: req.user._id,
@@ -75,12 +73,12 @@ export const generateVideo = asyncHandler(async (req: any, res: any, next: any) 
   const scriptId = script._id || "";
   let voiceResponse: any;
 
-  if (accentOrDialect === "egyptian(ms.gehad)" || accentOrDialect === "egyptian(prof.ghada)") {
-    const actor = await VoiceActorModel.findOne({ language, accentOrDialect });
-    if (!actor?.referenceId) {
-      return next(new Error("Voice actor not found for selected language/accent"));
-    }
+  const actor = await (VoiceActorModel as any).findOne({ language, accentOrDialect });
+  if (accentOrDialect && !actor) {
+    return next(new Error("Voice actor not found for selected language/accent"));
+  }
 
+  if (actor?.referenceId) {
     voiceResponse = await createVoiceOver({
       req,
       scriptText: content,
@@ -125,7 +123,6 @@ export const generateVideo = asyncHandler(async (req: any, res: any, next: any) 
     title,
     localFilePath,
     req,
-    voiceResponse,
     scriptId,
     voiceId,
     type,
@@ -156,7 +153,7 @@ export const generateAiAvatarVideo = asyncHandler(async (req: any, res: any) => 
     return res.status(400).json({ error: "No script content provided." });
   }
 
-  const script = await ScriptModel.create({ title, content, createdBy: req.user._id, generatedByAi });
+  const script = await (ScriptModel as any).create({ title, content, createdBy: req.user._id, generatedByAi });
 
   const timestamp = Date.now();
   const aiAvatarVoiceFile = `${speaker}_${timestamp}.mp3`;
@@ -201,8 +198,8 @@ export const generateAdVideo = asyncHandler(async (req: any, res: any, next: any
     return res.status(400).json({ error: "No script content provided." });
   }
 
-  const script = await ScriptModel.create({ title, content, createdBy: req.user._id, generatedByAi });
-  const actor = await VoiceActorModel.findOne({ language, accentOrDialect });
+  const script = await (ScriptModel as any).create({ title, content, createdBy: req.user._id, generatedByAi });
+  const actor = await (VoiceActorModel as any).findOne({ language, accentOrDialect });
   if (!actor?.referenceId) {
     return next(new Error("Voice actor not found for selected language/accent"));
   }

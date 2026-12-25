@@ -1,6 +1,6 @@
 import { env, assertRequiredEnv } from "./src/config/env";
 import express from "express";
-import bootstrap from "./src/app.controller";
+import bootstrap from "./src/app.bootstrap";
 
 const app = express();
 

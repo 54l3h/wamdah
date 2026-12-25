@@ -41,7 +41,7 @@ interface Word {
   punctuated_word?: string;
 }
 
-interface Props {
+interface Props extends Record<string, unknown> {
   words: Word[];
   fontSize?: number;
   fontFamily?: string;
@@ -143,8 +143,8 @@ export const RenderingComponent: FunctionComponent<Props> = ({
 
   const imageDurationInFrames = Math.floor(durationInFrames / backgroundImagePaths.length);
 
-  const fontLoader = loadFont(fontFamily);
-  if (fontLoader) { fontLoader(); }
+  const fontLoader = loadFont(fontFamily) as any;
+  if (fontLoader) { (fontLoader as any)(); }
 
   const audioPath = voiceFile
     ? `${assetsPath}/renders/voices/${voiceFile}`

@@ -20,7 +20,9 @@ export const RemotionRoot: React.FC = () => {
           logoColor1: "#91EAE4",
           logoColor2: "#86A8E7",
           assetsPath: "http://localhost:3000/public", // Your Express server's public assets URL
-        }}
+          words: [{ word: "Hello", start: 0, end: 1 }],
+          voiceFile: "",
+        } as any}
         calculateMetadata={calculateMetadata}
       />
     </>

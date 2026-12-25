@@ -1,7 +1,7 @@
 import { Router } from "express";
-import authentication from "../../middlewares/authentication.middleware";
+import authentication from "../../common/middlewares/authentication.middleware";
 import * as videoService from "./services/video.service";
-import checkCredits from "../../middlewares/checkCredits.middleware";
+import checkCredits from "../../common/middlewares/check-credits.middleware";
 
 const router = Router();
 

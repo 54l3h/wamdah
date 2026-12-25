@@ -1,11 +1,11 @@
-import asyncHandler from "../../../utils/response/error.response";
-import UserModel from "../../../db/models/User.model";
-import successResponse from "../../../utils/response/success.response";
-import { TokenType } from "../../../utils/enum/enums";
-import { compareHash } from "../../../utils/security/hash.security";
-import { generateTokens, decodeToken } from "../../../utils/security/token.security";
-import { emailEvent } from "../../../utils/events/email.event";
-import passport from "../../../utils/passport/passport";
+import asyncHandler from "../../../common/response/async-handler";
+import UserModel from "../../../db/models/user.model";
+import successResponse from "../../../common/response/success-response";
+import { TokenType } from "../../../common/enums/enums";
+import { compareHash } from "../../../common/security/hash.security";
+import { generateTokens, decodeToken } from "../../../common/security/token.security";
+import { emailEvent } from "../../../integrations/email/email.event";
+import passport from "../../../integrations/google/passport";
 import { env } from "../../../config/env";
 
 const issueTokens = async (user: any) => {
@@ -102,7 +102,7 @@ export const initiateGoogleOAuth = [
   }),
 
   (req: any, res: any, next: any) => {
-    passport.authenticate("google", {
+    (passport.authenticate as any)("google", {
       scope: [
         "profile",
         "email",
@@ -117,7 +117,7 @@ export const initiateGoogleOAuth = [
 ];
 
 export const handleGoogleOAuthCallback = asyncHandler(async (req: any, res: any, next: any) => {
-  passport.authenticate("google", { session: false }, async (err: any, googleUser: any) => {
+  (passport.authenticate as any)("google", { session: false }, async (err: any, googleUser: any) => {
     const FRONTEND_URL = env.frontendUrl;
     try {
       if (err || !googleUser) {
