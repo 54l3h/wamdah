@@ -1,12 +1,12 @@
-import asyncHandler from "../../../common/response/async-handler";
-import UserModel from "../../../db/models/user.model";
-import successResponse from "../../../common/response/success-response";
-import { TokenType } from "../../../common/enums/enums";
-import { compareHash } from "../../../common/security/hash.security";
-import { generateTokens, decodeToken } from "../../../common/security/token.security";
-import { emailEvent } from "../../../integrations/email/email.event";
-import passport from "../../../integrations/google/passport";
-import { env } from "../../../config/env";
+import asyncHandler from "../../common/response/async-handler";
+import UserModel from "../../db/models/user.model";
+import successResponse from "../../common/response/success-response";
+import { TokenType } from "../../common/enums/enums";
+import { compareHash } from "../../common/security/hash.security";
+import { generateTokens, decodeToken } from "../../common/security/token.security";
+import { emailEvent } from "../../integrations/email/email.event";
+import passport from "../../integrations/google/passport";
+import { env } from "../../config/env";
 
 const issueTokens = async (user: any) => {
   return generateTokens({

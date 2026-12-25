@@ -1,16 +1,16 @@
-import VideoModel from "../../../db/models/video.model";
-import asyncHandler from "../../../common/response/async-handler";
-import successResponse from "../../../common/response/success-response";
-import { cloud } from "../../../integrations/cloudinary/cloudinary.client";
-import UserModel from "../../../db/models/user.model";
-import { emailEvent } from "../../../integrations/email/email.event";
-import CreditTransactionModel from "../../../db/models/credit-transaction.model";
-import { compareHash } from "../../../common/security/hash.security";
-import { generateTokens } from "../../../common/security/token.security";
-import { TokenType } from "../../../common/enums/enums";
+import VideoModel from "../../db/models/video.model";
+import asyncHandler from "../../common/response/async-handler";
+import successResponse from "../../common/response/success-response";
+import { cloud } from "../../integrations/cloudinary/cloudinary.client";
+import UserModel from "../../db/models/user.model";
+import { emailEvent } from "../../integrations/email/email.event";
+import CreditTransactionModel from "../../db/models/credit-transaction.model";
+import { compareHash } from "../../common/security/hash.security";
+import { generateTokens } from "../../common/security/token.security";
+import { TokenType } from "../../common/enums/enums";
 import { google } from "googleapis";
 import axios from "axios";
-import { env } from "../../../config/env";
+import { env } from "../../config/env";
 
 export const getUserVideos = asyncHandler(async (req: any, res: any, next: any) => {
   const page = parseInt(req.query.page) || 1;

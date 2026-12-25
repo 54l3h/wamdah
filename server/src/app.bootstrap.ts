@@ -14,7 +14,7 @@ import morgan from "morgan";
 import session from "express-session";
 import passport from "./integrations/google/passport";
 import { env } from "./config/env";
-import { queue } from "./modules/video/services/video.service";
+import { queue } from "./modules/video/video.service";
 import VideoModel from "./db/models/video.model";
 
 const bootstrap = async (app: any, express: any) => {

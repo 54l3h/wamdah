@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as authService from "./services/auth.service";
+import * as authService from "./auth.service";
 import passport from "../../integrations/google/passport";
 import { decodeToken } from "../../common/security/token.security";
 import { TokenType } from "../../common/enums/enums";

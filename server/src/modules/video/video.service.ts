@@ -1,16 +1,16 @@
-import asyncHandler from "../../../common/response/async-handler";
+import asyncHandler from "../../common/response/async-handler";
 import { fileURLToPath } from "url";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
-import VideoModel from "../../../db/models/video.model";
-import { createVoiceOver, elevenLabsVoiceOver } from "../helpers/voiceover.helper";
-import VoiceActorModel from "../../../db/models/voice-actor.model";
-import { getFontLoader } from "../helpers/font-loader.helper";
-import { makeRenderQueue } from "../../../jobs/render-queue";
-import { getWordTimestampsFromScript } from "../helpers/transcription";
-import ScriptModel from "../../../db/models/script.model";
-import successResponse from "../../../common/response/success-response";
-import { env } from "../../../config/env";
+import VideoModel from "../../db/models/video.model";
+import { createVoiceOver, elevenLabsVoiceOver } from "./helpers/voiceover.helper";
+import VoiceActorModel from "../../db/models/voice-actor.model";
+import { getFontLoader } from "./helpers/font-loader.helper";
+import { makeRenderQueue } from "../../jobs/render-queue";
+import { getWordTimestampsFromScript } from "./helpers/transcription";
+import ScriptModel from "../../db/models/script.model";
+import successResponse from "../../common/response/success-response";
+import { env } from "../../config/env";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

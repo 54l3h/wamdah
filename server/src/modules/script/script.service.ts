@@ -1,10 +1,10 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import asyncHandler from "../../../common/response/async-handler";
-import successResponse from "../../../common/response/success-response";
-import ScriptModel from "../../../db/models/script.model";
-import searchImagesByUnsplash from "../../../integrations/image-collector/unsplash-image-collector";
-import { scrapeText } from "../../video/helpers/scraper";
-import { env } from "../../../config/env";
+import asyncHandler from "../../common/response/async-handler";
+import successResponse from "../../common/response/success-response";
+import ScriptModel from "../../db/models/script.model";
+import searchImagesByUnsplash from "../../integrations/image-collector/unsplash-image-collector";
+import { scrapeText } from "../video/helpers/scraper";
+import { env } from "../../config/env";
 
 const getGeminiModel = () => {
   if (!env.geminiApiKey) throw new Error("GEMINI_API_KEY is not configured");

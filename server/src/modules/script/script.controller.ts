@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as scriptService from "./services/script.service";
+import * as scriptService from "./script.service";
 import authentication from "../../common/middlewares/authentication.middleware";
 
 const router = Router();
