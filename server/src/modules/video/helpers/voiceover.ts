@@ -1,17 +1,20 @@
-import asyncHandler from "../../../utils/response/error.response";
 import axios from "axios";
-import { promises as fs } from 'fs';
-import { existsSync } from 'fs';
-import { mkdirSync } from 'fs';
-import { writeFileSync } from 'fs';
+import { promises as fs } from "fs";
+import { existsSync, mkdirSync, writeFileSync } from "fs";
 import msgpack5 from "msgpack5";
-import successResponse from "../../../utils/response/success.response";
-import { cloud } from "../../../utils/multer/cloudinary.multer";
 import { fileURLToPath } from "url";
 import path from "path";
+import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { env } from "../../../config/env";
 import VoiceModel from "../../../db/models/Voice.model";
 import VoiceActorModel from "../../../db/models/VoiceActor.model";
-import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const ensureDir = (dir: string) => {
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+};
 
 export const createVoiceOver = async ({
   req,
@@ -21,118 +24,88 @@ export const createVoiceOver = async ({
   scriptId,
   language,
   accentOrDialect,
-}) => {
-  const __filename = fileURLToPath(import.meta.url);
-  const __dirname = path.dirname(__filename);
-  const API_URL = "https://api.fish.audio/v1/tts";
-  const API_KEY = "73245036b7b841fba6cdc80e4c13b251";
-  // const API_KEY = "4d374ac32815402f8680ed87d6b262ba"; another 100 credits
-
-  const msgpack = msgpack5();
-
+}: any) => {
+  if (!env.fishAudioApiKey) {
+    throw new Error("FISH_AUDIO_API_KEY is not configured");
+  }
   if (!scriptText) {
     throw new Error("Text is required");
   }
 
-  const requestData = {
-    text: scriptText,
-    reference_id,
-    format,
-  };
+  const msgpack = msgpack5();
+  const encodedData = msgpack.encode({ text: scriptText, reference_id, format });
 
-  const encodedData = msgpack.encode(requestData);
-
-  try {
-    const response = await axios.post(API_URL, encodedData, {
-      headers: {
-        Authorization: `Bearer ${API_KEY}`,
-        "Content-Type": "application/msgpack",
-      },
-      responseType: "arraybuffer",
-    });
-
-    const outputDir = path.join(__dirname, "../../../../../public/renders/voices");
-
-    if (!existsSync(outputDir)) {
-      mkdirSync(outputDir, { recursive: true });
-    }
-
-    const filename = `${Date.now()}.${format}`;
-    const outputFilePath = path.join(outputDir, filename);
-    writeFileSync(outputFilePath, response.data);
-
-    console.log("Voice file path:", outputFilePath);
-
-    // const cloudUploadResult = await cloud.uploader.upload(outputFilePath, {
-    //   folder: `${process.env.APP_NAME}/${req.user._id}/${title}/voice`,
-    //   resource_type: "auto",
-    // });
-
-    // fs.unlinkSync(outputFilePath);
-
-    const { _id } = await VoiceActorModel.findOne({ referenceId: reference_id })
-
-    const voice = await VoiceModel.create({
-      createdBy: req.user._id,
-      scriptId,
-      voiceoverActorId: _id,
-      language,
-      accentOrDialect,
-    });
-
-    if (!voice) {
-      throw new Error(
-        "An error occured while saving the voice in the database"
-      );
-    }
-
-    return { voice, outputFilePath };
-  } catch (error) {
-    console.error("Voiceover Error:", error);
-    throw new Error("Failed to generate voiceover");
-  }
-};
-
-export const elevenLabsVoiceOver = async ({ req, scriptText, language, accentOrDialect, scriptId }) => {
-  const elevenlabs = new ElevenLabsClient({ apiKey: 'sk_79b0e20bb3c325a47a62a345aeda9f4b8e1d908f2b226a42' });
-  const voiceoverActorId = await VoiceActorModel.findOne({ language, accentOrDialect })
-  const voiceId = voiceoverActorId.voiceId
-  const modelId = "eleven_multilingual_v2";
-  const outputFormat = "mp3_44100_128";
-  const audioBuffer = await elevenlabs.textToSpeech.convert(voiceId, { text: scriptText, voiceId, modelId: modelId, outputFormat: outputFormat });
-  const __filename = fileURLToPath(import.meta.url);
-  const __dirname = path.dirname(__filename);
-  const fileExtension = outputFormat.split('_')[0];
-  const filename = `${Date.now()}.${fileExtension}`;
+  const response = await axios.post(env.fishAudioApiUrl, encodedData, {
+    headers: {
+      Authorization: `Bearer ${env.fishAudioApiKey}`,
+      "Content-Type": "application/msgpack",
+    },
+    responseType: "arraybuffer",
+  });
 
   const outputDir = path.join(__dirname, "../../../../../public/renders/voices");
+  ensureDir(outputDir);
+
+  const filename = `${Date.now()}.${format}`;
   const outputFilePath = path.join(outputDir, filename);
+  writeFileSync(outputFilePath, response.data);
 
-  try {
-    await fs.mkdir(outputDir, { recursive: true });
-  } catch (error) {
-    console.error("Error creating output directory:", error);
-    throw new Error("Failed to create voiceover directory.");
+  const actor = await VoiceActorModel.findOne({ referenceId: reference_id });
+  if (!actor?._id) {
+    throw new Error("Voice actor not found for Fish Audio reference id");
   }
 
-  try {
-    await fs.writeFile(outputFilePath, audioBuffer);
-    console.log("Voice file path:", outputFilePath);
-  } catch (error) {
-    console.error("Error writing voice file:", error);
-    throw new Error("Failed to save voiceover file.");
+  const voice = await VoiceModel.create({
+    createdBy: req.user._id,
+    scriptId,
+    voiceoverActorId: actor._id,
+    language,
+    accentOrDialect,
+  });
+
+  if (!voice) {
+    throw new Error("An error occurred while saving the voice in the database");
   }
 
-  let createdVoiceEntry;
+  return { voice, outputFilePath };
+};
 
-  try {
-    createdVoiceEntry = await VoiceModel.create({ createdBy: req.user._id, scriptId, voiceoverActorId, language, accentOrDialect });
-    if (!createdVoiceEntry) {
-      throw new Error("Failed to save the voice entry in the database.");
-    }
-  } catch (error) {
-    console.error("Error saving voice to database:", error);
-    throw new Error("An error occurred while saving the voice in the database.");
+export const elevenLabsVoiceOver = async ({ req, scriptText, language, accentOrDialect, scriptId }: any) => {
+  if (!env.elevenLabsApiKey) {
+    throw new Error("ELEVENLABS_API_KEY is not configured");
   }
-  return { voice: createdVoiceEntry, voiceId: voiceId, outputFilePath: outputFilePath };
+  if (!scriptText) {
+    throw new Error("Text is required");
+  }
+
+  const voiceoverActor = await VoiceActorModel.findOne({ language, accentOrDialect });
+  if (!voiceoverActor?.voiceId) {
+    throw new Error("Voice actor not found for selected language/accent");
+  }
+
+  const elevenlabs = new ElevenLabsClient({ apiKey: env.elevenLabsApiKey });
+  const modelId = "eleven_multilingual_v2";
+  const outputFormat = "mp3_44100_128";
+  const audioBuffer: any = await elevenlabs.textToSpeech.convert(voiceoverActor.voiceId, {
+    text: scriptText,
+    modelId,
+    outputFormat,
+  } as any);
+
+  const outputDir = path.join(__dirname, "../../../../../public/renders/voices");
+  await fs.mkdir(outputDir, { recursive: true });
+
+  const filename = `${Date.now()}.mp3`;
+  const outputFilePath = path.join(outputDir, filename);
+  await fs.writeFile(outputFilePath, audioBuffer);
+
+  const voice = await VoiceModel.create({
+    createdBy: req.user._id,
+    scriptId,
+    voiceoverActorId: voiceoverActor._id,
+    language,
+    accentOrDialect,
+  });
+
+  return { voice, outputFilePath };
 };

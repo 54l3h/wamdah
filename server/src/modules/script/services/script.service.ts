@@ -1,21 +1,45 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import ScriptModel from "../../../db/models/Script.model";
 import asyncHandler from "../../../utils/response/error.response";
 import successResponse from "../../../utils/response/success.response";
-import { scrapeText } from "../../video/helpers/scraper";
-import { generateScriptWithAi } from "../../video/helpers/scriptGenerator";
-import searchImages from "../../../utils/imagesCollector/imagesCollector";
+import ScriptModel from "../../../db/models/Script.model";
 import searchImagesByUnsplash from "../../../utils/imagesCollector/unsplashImageCollector";
+import { scrapeText } from "../../video/helpers/scraper";
+import { env } from "../../../config/env";
 
-const genAI = new GoogleGenerativeAI("AIzaSyCdl3I1w6YgRL3SEILwcLxfjD4aE-p9cZg");
+const getGeminiModel = () => {
+  if (!env.geminiApiKey) throw new Error("GEMINI_API_KEY is not configured");
+  const genAI = new GoogleGenerativeAI(env.geminiApiKey);
+  return genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+};
 
-export const generateScript4Product = asyncHandler(async (req, res, next) => {
+export const generateScript4Product = asyncHandler(async (req: any, res: any, next: any) => {
   const { url, language, accentOrDialect } = req.body;
-  const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-  const type = "advertising"
+  if (!url) return next(new Error("url is required", { cause: 400 } as any));
 
+  const model = getGeminiModel();
   const scrapedText = await scrapeText(url);
-  const generatedScript = await generateScriptWithAi(scrapedText, language, accentOrDialect);
+
+  const prompt = `
+  Generate a short, impactful advertising video script for a product.
+
+  Product Information:
+  ${scrapedText}
+
+  Language: ${language || "English"}${accentOrDialect ? ` (${accentOrDialect})` : ""}.
+
+  Script Requirements:
+  - Length: Strictly between 250 and 300 characters.
+  - Focus: Highlight the product's benefits or unique selling points.
+  - Tone: Engaging, persuasive, and positive.
+  - Style: Natural, conversational, and suitable for a quick online ad.
+  - Format: Plain text only, no formatting or additional explanations.
+  - Ending: Conclude with a strong, memorable call to action or a compelling statement about the product.
+  - Output only the script text.
+  `;
+
+  const scriptResult = await model.generateContent(prompt);
+  const generatedScript = scriptResult.response.text().trim();
+
   const keywordPrompt = `
 The following is a video script:
 
@@ -30,66 +54,64 @@ Task:
   const result = await model.generateContent(keywordPrompt);
   const keyword = result.response.text().trim().replace(/[".]/g, "");
 
-  await searchImagesByUnsplash(keyword, type)
+  if (env.unsplashAccessKey) {
+    try {
+      await searchImagesByUnsplash(keyword, "advertising");
+    } catch (e) {
+      console.warn("Image prefetch failed:", e);
+    }
+  }
 
   return successResponse({
-    res, status: 201, message: "Script generated successfully", data: { generatedScript, title: keyword }
+    res,
+    status: 201,
+    message: "Script generated successfully",
+    data: { generatedScript, title: keyword },
   });
 });
 
-export const generateScriptUsingGimini = asyncHandler(async (req, res, next) => {
-  const { type, userPrompt, language, accentOrDialect } = req.body;
-  // Refined typePrompts for conciseness and video focus
-  const typePrompts = {
-    educational: `Develop a concise and clear educational video script that explains a specific topic simply and effectively. The goal is for the viewer to grasp one key takeaway by the end. The script should break down complex information, use relatable examples, and maintain an engaging tone throughout.`,
-    tech: `Create a dynamic and easy-to-understand tech video script that simplifies a complex technological concept or product. The script should make the idea easily digestible, intriguing, and relevant to a broad audience. Focus on demonstrating a practical benefit or solving a common problem.`,
-    nutrition: `Write an engaging and informative nutrition video script that offers practical advice or debunks a common myth. The script should simplify nutritional information, making it accessible and actionable for viewers. Focus on one clear, actionable tip or insight that promotes healthier eating habits.`,
-    tourism: `Develop an inviting and captivating video script designed to showcase a specific location and boost its tourism. The script should highlight the unique attractions, cultural experiences, and natural beauty of the place. Aim to evoke a strong sense of wanderlust and make viewers feel a personal connection to the destination, encouraging them to plan a visit.`
+export const generateScriptUsingGimini = asyncHandler(async (req: any, res: any, next: any) => {
+  const { type, userPrompt, language } = req.body;
+  const model = getGeminiModel();
+
+  const typePrompts: Record<string, string> = {
+    motivational: "Create an uplifting and motivating script to inspire the audience.",
+    educational: "Write an informative and concise script to explain a concept clearly to a general audience.",
+    tech: "Create a script that simplifies a technical topic, making it engaging and easy to understand.",
   };
 
-  const typeInstruction = typePrompts[type];
-  if (!typeInstruction) return next(new Error("Invalid video type"));
+  const typePrompt = typePrompts[type];
+  if (!typePrompt) return next(new Error("Invalid video type", { cause: 400 } as any));
+  if (!userPrompt) return next(new Error("userPrompt is required", { cause: 400 } as any));
 
-  // Updated fullPrompt emphasizing specific length constraints for a short video
   const fullPrompt = `
-Generate a concise video script.
+    ${typePrompt}
+    The content for this video is: ${userPrompt}
+    Please structure the script as follows:
+    - Output should be plain text with sentences separated by a ".".
+    - Break the content into short, easy-to-read sentences that fit within 1 second when spoken.
+    - Sentences should consists of 3 words only not less than 3 words.
+    - Use natural, engaging language, as if speaking directly to the audience.
+    - Avoid long sentences, complex phrases, or unnecessary punctuation.
+    - Ensure the script flows naturally and smoothly, without line breaks or section titles.
+    - End with a clear and actionable sentence that encourages engagement.
+    - All the script should be in ${language || "English"}.
+  `;
 
-Type: ${typeInstruction}
-Topic: "${userPrompt}"
-Language: ${language}${accentOrDialect ? ` (${accentOrDialect})` : ""}.
+  const result = await model.generateContent({ contents: [{ role: "user", parts: [{ text: fullPrompt }] }] } as any);
+  const scriptText = result.response.text().trim();
 
-Script Requirements:
-- Script length must be between 250 and 300 characters the script should be more than 250 character. This is critical.
-- Natural, spoken style for a short online video.
-- Conversational and friendly tone.
-- Avoid jargon.
-- No formatting (plain text only).
-- End with a strong, memorable final sentence (e.g., call to action, key thought, or summary).
-- Output only the script text.
-`;
-  const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-
-  const result = await model.generateContent({
-    contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
+  const script = await ScriptModel.create({
+    title: String(userPrompt).slice(0, 80),
+    content: scriptText,
+    createdBy: req.user._id,
+    generatedByAi: true,
   });
-  const generatedScript = result.response.text().trim();
 
-  const keywordPrompt = `
-Given the following video script:
-
-"${generatedScript}"
-
-Your task:
-1. If the script is in Arabic, first translate it to English.
-2. Identify the most relevant keyword or phrase (1–2 words max) that captures the core topic.
-3. Return ONLY that keyword—no explanation, no extra words, and no punctuation.
-`;
-
-  const keywordResult = await model.generateContent({
-    contents: [{ role: "user", parts: [{ text: keywordPrompt }] }],
+  return successResponse({
+    res,
+    status: 201,
+    message: "Script generated successfully",
+    data: { script },
   });
-  const title = keywordResult.response.text().trim();
-
-  await searchImagesByUnsplash(title, type)
-  return successResponse({ res, status: 200, message: "Script generated and images fetched successfully", data: { generatedScript, title } });
 });

@@ -3,114 +3,125 @@ import UserModel from "../../../db/models/User.model";
 import successResponse from "../../../utils/response/success.response";
 import { TokenType } from "../../../utils/enum/enums";
 import { compareHash } from "../../../utils/security/hash.security";
-import {
-  generateTokens,
-  decodeToken,
-} from "../../../utils/security/token.security";
+import { generateTokens, decodeToken } from "../../../utils/security/token.security";
 import { emailEvent } from "../../../utils/events/email.event";
 import passport from "../../../utils/passport/passport";
+import { env } from "../../../config/env";
 
-export const signUp = asyncHandler(async (req, res, next) => {
+const issueTokens = async (user: any) => {
+  return generateTokens({
+    payload: { _id: user._id, role: user.role },
+    accessTokenSK: env.accessTokenSecret,
+    refreshTokenSK: env.refreshTokenSecret,
+    tokenType: [TokenType.ACCESS, TokenType.REFRESH],
+  });
+};
+
+export const signUp = asyncHandler(async (req: any, res: any, next: any) => {
   const { name, email, password } = req.body;
-  if (!name || !email || !password) { return next(new Error("All inputs are required to signup", { cause: 409 })); }
+  if (!name || !email || !password) {
+    return next(new Error("All inputs are required to signup", { cause: 409 } as any));
+  }
   const user = await UserModel.findOne({ email, deletedAt: { $exists: false } });
-  if (user) { return next(new Error("Email already exists", { cause: 409 })); }
-  const accessTokenSK = "936d45727465f0c399cec52efe8a77450eb4bf1c77e2f5b197c6c1744bf5661a";
-  const refreshTokenSK = "3e9dae78c0c87b83833d054a50a24d3269e941de1c5e3c2c5dd9302175a48dc7";
+  if (user) {
+    return next(new Error("Email already exists", { cause: 409 } as any));
+  }
+
   const newUser = await UserModel.create({ name, email, password });
   emailEvent.emit("sendWelcome", { email, name });
-  const tokens = await generateTokens({
-    payload: { _id: newUser._id, role: newUser.role },
-    accessTokenSK,
-    refreshTokenSK,
-    tokenType: [TokenType.ACCESS, TokenType.REFRESH],
+  const tokens = await issueTokens(newUser);
+  return successResponse({
+    res,
+    status: 201,
+    message: "Account created successfully.",
+    data: { tokens },
   });
-  return successResponse({ res, status: 201, message: "Account created successfully.", data: { tokens }, });
 });
 
-export const signIn = asyncHandler(async (req, res, next) => {
+export const signIn = asyncHandler(async (req: any, res: any, next: any) => {
   const { email, password } = req.body;
   const user = await UserModel.findOne({ email, deletedAt: { $exists: false } });
-  if (!user) { return next(new Error("User not found", { cause: 404 })); }
-  const isMatch = await compareHash({ plaintext: password, encryptedText: user.password, });
-  if (!isMatch) { return next(new Error("Invalid credentials", { cause: 400 })); }
-  const accessTokenSK = "936d45727465f0c399cec52efe8a77450eb4bf1c77e2f5b197c6c1744bf5661a";
-  const refreshTokenSK = "3e9dae78c0c87b83833d054a50a24d3269e941de1c5e3c2c5dd9302175a48dc7";
-  const tokens = await generateTokens({
-    payload: { _id: user._id, role: user.role },
-    accessTokenSK,
-    refreshTokenSK,
-    tokenType: [TokenType.ACCESS, TokenType.REFRESH],
+  if (!user) {
+    return next(new Error("User not found", { cause: 404 } as any));
+  }
+  const isMatch = await compareHash({ plaintext: password, encryptedText: user.password });
+  if (!isMatch) {
+    return next(new Error("Invalid credentials", { cause: 400 } as any));
+  }
+  const tokens = await issueTokens(user);
+  return successResponse({
+    res,
+    status: 200,
+    message: "Logged in successfully",
+    data: { tokens },
   });
-  return successResponse({ res, status: 200, message: "Logged in successfully", data: { tokens }, });
 });
 
-export const refreshToken = asyncHandler(async (req, res, next) => {
+export const refreshToken = asyncHandler(async (req: any, res: any, next: any) => {
   const { authorization } = req.headers;
-  if (!authorization) { return next(new Error("Authorization header is required", { cause: 401 })); }
+  if (!authorization) {
+    return next(new Error("Authorization header is required", { cause: 401 } as any));
+  }
 
   const user = await decodeToken({ authorization, tokenType: TokenType.REFRESH });
+  if (!user || !user._id || !user.role) {
+    return next(new Error("Invalid or expired refresh token", { cause: 401 } as any));
+  }
 
-  if (!user || !user._id || !user.role) { return next(new Error("Invalid or expired refresh token", { cause: 401 })); }
-
-  let accessTokenSK = "936d45727465f0c399cec52efe8a77450eb4bf1c77e2f5b197c6c1744bf5661a";
-  let refreshTokenSK = "3e9dae78c0c87b83833d054a50a24d3269e941de1c5e3c2c5dd9302175a48dc7";
-
-  const tokens = await generateTokens({
-    payload: { _id: user._id, role: user.role },
-    accessTokenSK,
-    refreshTokenSK,
-    tokenType: [TokenType.ACCESS, TokenType.REFRESH],
+  const tokens = await issueTokens(user);
+  return successResponse({
+    res,
+    status: 200,
+    message: "Tokens refreshed successfully",
+    data: { tokens },
   });
-
-  return successResponse({ res, status: 200, message: "Tokens refreshed successfully", data: { tokens } });
 });
 
 export const initiateGoogleOAuth = [
-  asyncHandler(async (req, res, next) => {
+  asyncHandler(async (req: any, _res: any, next: any) => {
     const platformAccessToken = req.query.platform_access_token;
     if (!platformAccessToken) {
-      return next(new Error("Platform access token is required", { cause: 400 }));
+      return next(new Error("Platform access token is required", { cause: 400 } as any));
     }
 
     try {
       const decoded = await decodeToken({
-        authorization: platformAccessToken,
+        authorization: platformAccessToken as string,
         tokenType: TokenType.ACCESS,
       });
 
       if (!decoded?._id) {
-        return next(new Error("Invalid platform access token", { cause: 401 }));
+        return next(new Error("Invalid platform access token", { cause: 401 } as any));
       }
 
       req.platformUserId = decoded._id;
       next();
-    } catch (error) {
-      return next(new Error("Invalid platform access token", { cause: 401 }));
+    } catch (_error) {
+      return next(new Error("Invalid platform access token", { cause: 401 } as any));
     }
   }),
 
-  (req, res, next) => {
-    passport.authenticate('google', {
+  (req: any, res: any, next: any) => {
+    passport.authenticate("google", {
       scope: [
-        'profile',
-        'email',
-        'https://www.googleapis.com/auth/youtube.upload',
-        'https://www.googleapis.com/auth/youtube',
+        "profile",
+        "email",
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube",
       ],
-      accessType: 'offline',
-      prompt: 'consent',
+      accessType: "offline",
+      prompt: "consent",
       state: req.platformUserId,
     })(req, res, next);
-  }
+  },
 ];
 
-export const handleGoogleOAuthCallback = asyncHandler(async (req, res, next) => {
-  passport.authenticate('google', { session: false }, async (err, googleUser, info) => {
-    const FRONTEND_URL = "http://127.0.0.1:4200"
+export const handleGoogleOAuthCallback = asyncHandler(async (req: any, res: any, next: any) => {
+  passport.authenticate("google", { session: false }, async (err: any, googleUser: any) => {
+    const FRONTEND_URL = env.frontendUrl;
     try {
       if (err || !googleUser) {
-        console.error('Google OAuth error:', err || 'No user returned');
+        console.error("Google OAuth error:", err || "No user returned");
         return res.redirect(`${FRONTEND_URL}/login?error=google_auth_failed`);
       }
 
@@ -125,15 +136,14 @@ export const handleGoogleOAuthCallback = asyncHandler(async (req, res, next) => 
       }
 
       user.googleTokens = {
-        access_token: googleUser.googleTokens.access_token,
-        refresh_token: googleUser.googleTokens.refresh_token,
+        access_token: (googleUser as any).accessToken || (googleUser as any).googleTokens?.access_token,
+        refresh_token: (googleUser as any).refreshToken || (googleUser as any).googleTokens?.refresh_token,
       };
 
       await user.save();
-
       res.redirect(`${FRONTEND_URL}/dashboard?google_auth=success`);
     } catch (error) {
-      console.error('Google OAuth callback error:', error);
+      console.error("Google OAuth callback error:", error);
       res.redirect(`${FRONTEND_URL}/login?error=server_error`);
     }
   })(req, res, next);
